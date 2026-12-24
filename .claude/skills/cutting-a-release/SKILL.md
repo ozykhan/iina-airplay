@@ -26,6 +26,8 @@ reads it directly, and `mirror-main` copies every push on to `main`, which IINA
 1.5 reads — so merging it before the asset is published tells every install an
 update exists and then hands it the previous release. Publish first; merge last.
 
+0. `node packaging/check-upstream.mjs` says every pin is current. If not, update
+   it in its own PR first.
 1. Bump `version` **and** `ghVersion` in `Info.json` — the one at the repository
    root — on a `release/v<version>` branch. Open the PR. **Do not merge it.**
 2. **Warm the cache before tagging:** `gh workflow run package.yml --ref master`,
