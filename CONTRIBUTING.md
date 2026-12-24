@@ -106,7 +106,7 @@ it.
 | --- | --- |
 | `plugin/` | The IINA plugin: `main.js` (JSContext), `sidebar.html` (the cast UI webview) and `preferences.html` (the settings page IINA shows under Plugins → Preferences) |
 | `helper/` | The Go supervisor — spawns `ffmpeg`, serves HLS, watchdog, playlist |
-| `packaging/` | `build-ffmpeg.sh`, `pack.sh`, `verify.sh`, the release gates, and `dev-manifest.mjs` (the manifest `make dev` writes) |
+| `packaging/` | `build-ffmpeg.sh`, `pack.sh`, `verify.sh`, the release gates, `check-upstream.mjs` (are the pinned Go, FFmpeg and dav1d current?), and `dev-manifest.mjs` (the manifest `make dev` writes) |
 | `docs/` | Design reasoning, the prototype record, the distribution design, the release runbook |
 | `Info.json` | The plugin manifest — **at the repo root**, see below |
 

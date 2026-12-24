@@ -25,6 +25,18 @@ sequence exists to prevent.
    check compares this number. `packaging/check-release.sh` refuses a tag that
    does not increase it — but only once a previous tag exists.
 
+   Before the bump, check that the package will not ship an outdated Go, FFmpeg
+   or dav1d:
+
+   ```sh
+   node packaging/check-upstream.mjs
+   ```
+
+   `upstream-versions.yml` runs the same check every Monday and files an issue
+   when something is behind. `v0.4.3` shipped a helper built with a Go eight
+   patch releases old, because nothing looked. Update a pin in a PR of its own,
+   so the package run on that PR tests it.
+
    The manifest's **location** is load-bearing for the same reason, and cost a
    release to learn — see "Two mechanisms" below.
 
