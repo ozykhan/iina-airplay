@@ -64,9 +64,11 @@ sequence exists to prevent.
 4. **Watch the chain.** `gh run watch`. `build` gates the tag first, so a
    mismatch fails in seconds. On GitHub's `macos-15` runner a cold ffmpeg
    cache costs about 9 minutes to build; warm, `build` finishes in under 2
-   minutes. `verify-intel` then takes about an hour and a half, nearly all of
-   it Homebrew compiling its own ffmpeg from source for the test fixtures:
-   Homebrew has shipped no Intel bottles since September 2026.
+   minutes. `verify-intel` then takes a few minutes: it installs nothing, and
+   gets its test media from `build`. If it ever takes over an hour again,
+   something has put `brew install ffmpeg` back into it, which compiles ffmpeg
+   from source because Homebrew has shipped no Intel bottles since September
+   2026.
    A local `make pack` is considerably slower on a developer machine — see
    `README.md`.
 
