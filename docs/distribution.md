@@ -138,7 +138,9 @@ Replaces `serve.sh` + python entirely. One process, stdlib only. Responsibilitie
   a **free port picked at start** (no more hardcoded 8919), LAN IP discovery.
 - **Watchdog:** exit when the parent IINA process dies (poll PPID/kill-0). This
   structurally kills the orphan problem found during prototyping. On start, detect
-  and kill a stale instance (pidfile in the plugin data dir).
+  and kill a stale instance (pidfile and lock file in the output directory; the
+  lock says who owns the directory, the pidfile whom to signal —
+  `helper/pidfile.go`).
 - **Run ffmpeg jobs:** spawn the bundled ffmpeg, translate its `-progress` output
   into the stdout protocol, kill on timeout or on a `stop` command.
 - **Protocol:** JSON lines on stdout, consumed by the JS side through the
@@ -245,7 +247,7 @@ No signing beyond ad-hoc, and no secrets of any kind.
   a browser download): detect at cast time, show one clear sidebar message naming
   the fix ("reinstall through IINA's plugin installer"). Never attempt a download.
 - **Port in use / stale helper:** supervisor handles both itself (free-port pick,
-  pidfile takeover).
+  takeover of the output directory).
 - **First media load flake** (see `docs/prototype.md` findings): JS retries the
   media element once before surfacing an error.
 
