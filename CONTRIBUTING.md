@@ -113,7 +113,7 @@ it.
 ## Constraints that bite newcomers
 
 These are established facts, not guesses. Fuller detail in
-[`CLAUDE.md`](CLAUDE.md) and [`docs/prototype.md`](docs/prototype.md).
+[`.claude/rules/`](.claude/rules) and [`docs/prototype.md`](docs/prototype.md).
 
 - **The plugin API is JavaScript only.** No native code, no access to IINA's
   render pipeline. This is why the design is a handoff rather than a mirror.
