@@ -146,8 +146,21 @@ jobs:
       # The other half. verify.sh checks shape; this drives a real remux, which
       # is the only thing that catches a dropped muxer. Without it nothing in
       # CI ever exercises the arm64 slices of the shipped binaries.
+      #
+      # IINA_AIRPLAY_FIXTURES keeps the test media this run authors with
+      # Homebrew's ffmpeg, for verify-intel to reuse: it has no ffmpeg of its
+      # own to author them with.
       - name: Drive the packed binaries through the helper suite
+        env:
+          IINA_AIRPLAY_FIXTURES: ${{ github.workspace }}/build/fixtures
         run: ./packaging/test-package.sh build/iina-airplay.iinaplgz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-fixtures
+          path: build/fixtures/*.mkv
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Checksum
         run: cd build && shasum -a 256 iina-airplay.iinaplgz > iina-airplay.iinaplgz.sha256
@@ -191,23 +204,6 @@ jobs:
         with:
           go-version-file: helper/go.mod
 
-      # Homebrew's Intel prefix is /usr/local, already in
-      # systemFFmpegCandidates, so fixture discovery needs no change.
-      #
-      # Homebrew stopped building Intel bottles in September 2026 (Intel macOS
-      # is Tier 3), so on this runner `brew install ffmpeg` compiles ffmpeg and
-      # its build dependencies from source: about 85 minutes, where it took 20
-      # seconds before. One of those, python@3.15, cannot link: the runner image
-      # has python.org's Python 3.15 symlinked into /usr/local/bin, which
-      # Homebrew refuses to replace, so brew exits 1 although ffmpeg itself
-      # installed fine (the first v0.4.3 tag build). Delete those symlinks
-      # first; --overwrite covers any other non-Homebrew file in the way. The
-      # runner is discarded after the job.
-      - name: Install ffmpeg for test fixtures
-        run: |
-          find /usr/local/bin -type l -lname '*/Library/Frameworks/Python.framework/*' -print -delete
-          brew install --overwrite ffmpeg
-
       - uses: actions/download-artifact@v8
         with:
           name: iina-airplay-package
@@ -216,6 +212,18 @@ jobs:
       - name: Confirm the artifact survived the round trip
         run: cd dist && shasum -a 256 -c iina-airplay.iinaplgz.sha256
 
+      # The test media, authored by build. Do not go back to `brew install
+      # ffmpeg` here: Homebrew stopped building Intel bottles in September 2026,
+      # so it compiles ffmpeg and its dependencies from source, 84 to 121
+      # minutes per run for v0.4.3, and Homebrew stops running on Intel
+      # altogether in or after September 2027. If a fixture is missing, the
+      # suite fails rather than skips, because test-package.sh asks for a gate
+      # run.
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-fixtures
+          path: fixtures
+
       # The same two commands build ran, in the same order, on the same bytes.
       # Any difference in outcome is a difference in architecture, which is
       # precisely the question this job exists to answer.
@@ -223,6 +231,8 @@ jobs:
         run: ./packaging/verify.sh dist/iina-airplay.iinaplgz
 
       - name: Drive the packed binaries through the helper suite on Intel
+        env:
+          IINA_AIRPLAY_FIXTURES: ${{ github.workspace }}/fixtures
         run: ./packaging/test-package.sh dist/iina-airplay.iinaplgz
 
   release:
