@@ -12,7 +12,9 @@
 #
 # Fixtures still come from a full-featured system ffmpeg (libx264, flac, srt,
 # the matroska muxer — everything the bundled LGPL build deliberately excludes),
-# which findSystemFFmpeg locates on its own.
+# which findSystemFFmpeg locates on its own. IINA_AIRPLAY_FIXTURES, if set, is an
+# absolute directory to keep them in and reuse them from: the Intel CI job has
+# no such ffmpeg and gets the files the arm64 job authored.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

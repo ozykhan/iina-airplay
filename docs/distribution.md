@@ -206,7 +206,11 @@ and pull request. `.github/workflows/package.yml` runs the packaging chain on
    recipe-hash stamp would also call for a rebuild, so the two agree on when
    a rebuild is needed without ever being the same number.
 2. **`verify-intel`** (`macos-15-intel`) downloads that exact artifact and runs
-   the same two commands on real Intel hardware. It builds nothing. It asserts
+   the same two commands on real Intel hardware. It builds nothing, and
+   installs nothing: the media its tests play is authored by `build` with
+   Homebrew's ffmpeg and handed over as a second artifact
+   (`IINA_AIRPLAY_FIXTURES`), because Homebrew no longer ships Intel bottles
+   and compiling ffmpeg there took over an hour. It asserts
    `uname -m` is `x86_64` first: the arm64 runners have no Rosetta, so
    `verify.sh`'s x86_64 assertions *skip* there, and this job is the only
    coverage of that slice rather than redundant coverage.
