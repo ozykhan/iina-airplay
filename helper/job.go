@@ -223,8 +223,8 @@ func RunJob(c JobConfig, out io.Writer) (func(), <-chan error) {
 	// exited: the caller sweeps the output directory next, and a segment
 	// ffmpeg was still flushing would otherwise reappear after the sweep.
 	// ffmpeg honours SIGTERM within a fraction of a second; a process that
-	// ignores it is SIGKILLed after a grace period chosen to stay inside the
-	// 3s the `stop` subcommand's TakeOver waits for the old instance.
+	// ignores it is SIGKILLed after a grace period chosen to stay well inside
+	// the exitGrace this helper itself gets from whoever is ending it.
 	// Safe to call more than once and after done has fired.
 	stop := func() {
 		// Only signal if job is still running
