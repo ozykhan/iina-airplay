@@ -31,9 +31,9 @@ From reading the IINA source (`github.com/iina/iina`) and Apple's docs:
   `@data/` and `@tmp/`. IINA `chmod 755`s anything it runs out of its own data
   directory. Gated on the `file-system` permission in `Info.json`.
 - **`utils.exec` replaces the process environment.** It sets only `LC_ALL`, so
-  `PATH` is empty in anything you spawn. Every helper must rebuild `PATH` itself.
-  This bites silently — the symptom is "command not found" for a binary that is
-  obviously installed.
+  `PATH` is empty in anything you spawn. Call every binary by absolute path,
+  including from a script you spawn. The symptom of getting it wrong is "command
+  not found" for a binary that is obviously installed.
 - **A binary without `/` in its name is only looked up in IINA's own bundled
   binaries directory**, not your `PATH`. Always pass an absolute or `@data/` path.
 - **IINA is not App Sandboxed.** `IINA.entitlements` carries only
@@ -57,8 +57,8 @@ From reading the IINA source (`github.com/iina/iina`) and Apple's docs:
   without `VIDEO-RANGE` is SDR, and AVFoundation fails an HDR10 stream in one
   (-12927). It also rejects an HDR variant without `FRAME-RATE` (-12642,
   `HDR alternate is missing FRAME-RATE`). Subtitled casts are the ones handed
-  the master, so those were the HDR casts that failed (issue #45). The helper
-  now adds all three when serving `master.m3u8`, from `init.mp4` and the first
+  the master. The helper adds what is missing when it serves `master.m3u8`
+  (`CODECS` always, the other two for HDR), from `init.mp4` and the first
   segment. ffmpeg writes a `colr` box into `init.mp4` only when the source
   container tags the transfer, so the plugin passes mpv's `video-params/gamma`
   as a fallback. Verified on macOS AVFoundation, which also played HLG in an
@@ -127,8 +127,8 @@ From reading the IINA source (`github.com/iina/iina`) and Apple's docs:
 
 WebKit's AirPlay picker works in the plugin's `standaloneWindow` **and** in the
 plugin's sidebar webview, and the packaged stream played on the user's TV both
-ways. So the real plugin is **JS + ffmpeg + a small HTTP server, no native code,
-and no extra window**: the cast UI lives in a sidebar tab (Info.json
+ways. So the plugin is **JS, a Go helper that runs ffmpeg and serves HTTP, no
+native code inside IINA, and no extra window**: the cast UI lives in a sidebar tab (Info.json
 `"sidebarTab"`) with a hidden 1×1 px `<video>` and a button calling
 `webkitShowPlaybackTargetPicker()` — the picker requires a user gesture inside
 web content, so a native menu item cannot summon it directly.
@@ -137,14 +137,35 @@ Hard-won constraints from the prototype runs (details in `docs/prototype.md`):
 
 - **`sidebar.show()` SIGABRTs IINA when called from a `utils.exec` callback**
   (AutoLayout thread assertion; exec callbacks run off-main). `standaloneWindow.*`
-  is safe from anywhere. Only call `sidebar.*` from menu/onMessage callbacks; let
-  the page poll for background results.
-- **The spawned helper outlives IINA** (quit *and* crash). The real plugin needs
-  explicit helper kill and stale-port detection on start.
+  is safe from anywhere. Call `sidebar.*` only on the main thread: at plugin
+  load, and from `iina.window-loaded`, menu and `onMessage` callbacks. For
+  background results, change `state` and let the page poll.
+- **IINA doesn't stop a spawned process** when it quits or crashes. The helper
+  exits by itself once IINA's pid is gone (`helper/watchdog.go`), and a new one
+  takes over from any left running (`helper/pidfile.go`).
 - **First media load flakes** (`error code=4`, then plays on reload) in both
-  webviews. Retry once automatically.
+  webviews. `sidebar.html` retries once.
 - `fetch()` from the plugin page cannot reach the stream (CORS, `file://` origin);
   `<video>` loads are exempt.
+
+## Check your work
+
+```sh
+make test                                  # everything; CI runs exactly this, on macOS
+cd helper && go test -run TestTakeOver .   # one Go test
+node --test plugin/tests/main.test.mjs     # one plugin test file
+./packaging/tests/pack-paths.test.sh       # one packaging test
+```
+
+- The real-media tests in `helper/e2e_test.go` skip themselves when there is no
+  system `ffmpeg`, and the suite still passes. After a change to the transcode
+  path, run them with `-v` and check that they ran.
+- On Linux, cloud sessions included, `make test` can't pass, and it stops at the
+  Go suite. Run the plugin and packaging tests by themselves. These fail there
+  without a bug: `TestInitSegmentCodecsMatchFfmpegOwn` (with Ubuntu's ffmpeg
+  6.1), `verify.test.sh` and `release-notes.test.sh` (they need macOS tools).
+- A cast to a real Apple TV needs the hardware. If nobody has tested one, say so
+  in the pull request.
 
 ## Dev loop
 
@@ -154,13 +175,11 @@ Hard-won constraints from the prototype runs (details in `docs/prototype.md`):
 make dev
 # take the dev build out of IINA again
 make undev
-# ...and to scaffold a fresh plugin with the official TS template:
-/Applications/IINA.app/Contents/MacOS/iina-plugin create <name>
 ```
 
 The dev build has its own identifier, so it runs alongside the installed
-plugin: no need to move the installed copy out. Disable one of the two in
-Settings → Plugins to keep a single AirPlay tab.
+plugin. Disable one of the two in Settings → Plugins to keep a single AirPlay
+tab.
 
 Plugin logs: there is **no console in IINA's plugin settings** (1.4.4). Plugin
 `console.log` goes to IINA's own log at debug level, and IINA logs nothing at all
@@ -183,4 +202,4 @@ of which macOS gates (Apple TN3179). IINA never prompts and never appears in tha
 - Subtitles are the ugly part. PGS cannot pass through; burning in forces a full
   video re-encode. Text subtitles convert to WebVTT.
 - The prototype is deliberately crude (one video track, one audio track, no subs,
-  no seeking, helper only dies with IINA). Do not treat its shortcuts as decisions.
+  no seeking, nothing stops its server). Do not treat its shortcuts as decisions.
