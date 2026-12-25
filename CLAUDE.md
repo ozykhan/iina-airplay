@@ -17,10 +17,10 @@ it, not code to build on.
 ## Check your work
 
 ```sh
-make test                                  # everything; CI runs exactly this, on macOS
-cd helper && go test -run TestTakeOver .   # one Go test
-node --test plugin/tests/main.test.mjs     # one plugin test file
-./packaging/tests/pack-paths.test.sh       # one packaging test
+make test                                     # everything; CI runs exactly this, on macOS
+cd helper && go test -run TestWatchParent .   # one Go test
+node --test plugin/tests/main.test.mjs        # one plugin test file
+./packaging/tests/pack-paths.test.sh          # one packaging test
 ```
 
 - The real-media tests in `helper/e2e_test.go` skip themselves when there is no
