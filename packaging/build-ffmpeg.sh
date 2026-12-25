@@ -7,8 +7,8 @@
 # with. Trimming happens only on the output side.
 set -euo pipefail
 
-FFMPEG_VERSION="9.0.1"
-FFMPEG_SHA256="cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635"
+FFMPEG_VERSION="9.0.3"
+FFMPEG_SHA256="ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da"
 
 # dav1d is the only way this ffmpeg decodes AV1. ffmpeg's native "av1"
 # decoder is a hardware-acceleration shell with no software path: without a
@@ -18,8 +18,8 @@ FFMPEG_SHA256="cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635"
 # passed verify.sh. dav1d is BSD-2-Clause, so the build stays LGPL-only.
 # Pinned by tag AND commit: the clone is refused unless HEAD is exactly this
 # commit, the git equivalent of the tarball SHA-256 check above.
-DAV1D_VERSION="1.5.4"
-DAV1D_COMMIT="54706fc6bc0cdecab7e9593974a4039cc038fca7"
+DAV1D_VERSION="1.5.5"
+DAV1D_COMMIT="6c7bee685677fd997a431302be4fea8ea4017606"
 DAV1D_REPO="https://code.videolan.org/videolan/dav1d.git"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

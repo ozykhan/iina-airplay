@@ -26,14 +26,10 @@ func main() {
 			fmt.Fprintln(os.Stderr, "missing required flag: -out")
 			os.Exit(2)
 		}
-		if err := TakeOver(filepath.Join(*out, "helper.pid")); err != nil {
+		if err := Stop(*out); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		// The serving instance sweeps its own output on SIGTERM, and
-		// TakeOver waited for it. This catches a helper that died without
-		// sweeping (kill -9): after TakeOver nobody else owns the directory.
-		cleanOutDir(*out)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		os.Exit(2)
@@ -65,16 +61,10 @@ func runServe(argv []string) {
 	fs.StringVar(&rangeHint, "vrange", "", "PQ or HLG when the player decodes an HDR transfer; used for the master's VIDEO-RANGE when init.mp4 has no colr box")
 	fs.Parse(argv)
 
-	// pidfile is set once -out is known to be non-empty (right after the
-	// flag-validation check below). fail removes it before exiting — a
-	// no-op, error ignored, if it's still empty (validation failed before
-	// -out was usable) or if it was never actually written (e.g.
-	// WritePidfile itself failed) — so every error exit leaves no stale
-	// pidfile behind, matching the WatchParent-triggered exit path below.
-	var pidfile string
-	// outOwned flips once TakeOver has cleared the output directory of any
-	// previous instance. Only then may an exit sweep it: before that, the
-	// files there may belong to a cast another instance is still serving.
+	pidfile := filepath.Join(c.OutDir, pidName)
+	// outOwned flips once Claim has made the output directory ours. Only then
+	// may an exit sweep it or remove the pidfile: before that, both may
+	// belong to a cast another instance is still serving.
 	outOwned := false
 	// stopJob is replaced once ffmpeg is running; fail can run before that.
 	stopJob := func() {}
@@ -82,8 +72,6 @@ func runServe(argv []string) {
 		stopJob()
 		if outOwned {
 			cleanOutDir(c.OutDir)
-		}
-		if pidfile != "" {
 			os.Remove(pidfile)
 		}
 		Emit(os.Stdout, "error", map[string]any{"msg": msg})
@@ -99,10 +87,14 @@ func runServe(argv []string) {
 	if err := os.MkdirAll(c.OutDir, 0o755); err != nil {
 		fail(err.Error())
 	}
-	pidfile = filepath.Join(c.OutDir, "helper.pid")
-	if err := TakeOver(pidfile); err != nil {
-		fail("stale instance: " + err.Error())
+	release, err := Claim(c.OutDir)
+	if err != nil {
+		fail(err.Error())
 	}
+	// Deferred first so it runs last: the directory stays ours until the
+	// pidfile below is gone. The os.Exit paths skip this, and need it less:
+	// exiting drops the lock.
+	defer release()
 	outOwned = true
 	// Every exit path below sweeps, so this only matters for a previous
 	// instance that died without getting to its own sweep (kill -9).

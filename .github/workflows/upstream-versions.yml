@@ -1,0 +1,68 @@
+name: upstream-versions
+
+# Files an issue when the pinned Go, FFmpeg or dav1d falls behind upstream.
+# Everything the package ships is pinned, so nothing gets security fixes until
+# someone changes a pin. packaging/check-upstream.mjs has the rules.
+#
+# It only reports. A new FFmpeg needs its checksum looked up and a package run
+# on both architectures, so the update itself is a PR a person reviews.
+#
+# GitHub switches scheduled workflows off in a public repository after 60 days
+# without activity. If the Monday runs stop, re-enable it on the Actions page.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-versions
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # 10 is "something is outdated". Any other failure means the check could
+      # not tell, and must fail the job rather than pass for "current".
+      - name: Compare the pins with upstream
+        id: check
+        run: |
+          status=0
+          node packaging/check-upstream.mjs > report.md || status=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < report.md
+          case "$status" in
+            0)  echo "outdated=false" >> "$GITHUB_OUTPUT" ;;
+            10) echo "outdated=true" >> "$GITHUB_OUTPUT" ;;
+            *)  exit "$status" ;;
+          esac
+
+      # One issue, kept up to date, rather than a new one every Monday. Only an
+      # issue this workflow opened counts: anyone can file one with this title.
+      - name: Open or update the issue
+        if: steps.check.outputs.outdated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: '[packaging] a pinned Go, FFmpeg or dav1d is out of date'
+        run: |
+          {
+            cat report.md
+            echo
+            echo "From \`packaging/check-upstream.mjs\`, run weekly. Update the pins in one PR, so its package run tests them on both architectures."
+          } > body.md
+          number="$(gh issue list --state open --author 'app/github-actions' --limit 200 \
+            --json number,title --jq '[.[] | select(.title == env.TITLE) | .number][0] // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --label packaging --body-file body.md
+          fi

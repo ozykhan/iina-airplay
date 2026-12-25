@@ -17,7 +17,7 @@ helper:
 
 test:
 	cd helper && go test ./...
-	node --test 'plugin/tests/**/*.test.mjs'
+	node --test 'plugin/tests/**/*.test.mjs' 'packaging/tests/**/*.test.mjs'
 	./packaging/tests/verify.test.sh
 	./packaging/tests/zip-plugin.test.sh
 	./packaging/tests/check-release.test.sh
